@@ -1,0 +1,39 @@
+# Carpeta de providers descargados
+.terraform/
+
+# Estado: contiene TODOS los secretos en texto plano. Nunca se sube.
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+
+# Variables con secretos (solo se sube el .example)
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+
+# Llaves SSH y credenciales
+*.pem
+*.key
+*.pub
+id_rsa*
+id_ed25519*
+keys/
+.aws/
+.env
+
+# Logs y archivos de override locales
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
