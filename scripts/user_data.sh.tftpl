@@ -1,0 +1,79 @@
+#!/bin/bash
+# Arranque de la EC2 de AguaFix. Terraform rellena los valores *_b64.
+# Log completo en /var/log/aguafix-setup.log
+set -euo pipefail
+exec > >(tee -a /var/log/aguafix-setup.log) 2>&1
+
+APP_DIR=/opt/aguafix
+CONFIG_DIR=/etc/aguafix
+mkdir -p "$APP_DIR" "$CONFIG_DIR"
+
+echo "==> 1/5 Instalando Docker y Docker Compose"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  > /etc/apt/sources.list.d/docker.list
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+# El usuario ubuntu (el que usa GitHub Actions por SSH) puede usar docker sin sudo
+usermod -aG docker ubuntu
+
+echo "==> 2/5 Escribiendo compose.yaml, Caddyfile y .env"
+echo "${compose_b64}" | base64 -d > "$APP_DIR/compose.yaml"
+echo "${caddyfile_b64}" | base64 -d > "$APP_DIR/Caddyfile"
+echo "${app_env_b64}" | base64 -d > "$APP_DIR/.env"
+chown -R ubuntu:ubuntu "$APP_DIR"
+chmod 600 "$APP_DIR/.env"
+
+echo "==> 3/5 Configurando la actualización de No-IP"
+echo "${noip_env_b64}" | base64 -d > "$CONFIG_DIR/noip.env"
+chmod 600 "$CONFIG_DIR/noip.env"
+echo "${noip_script_b64}" | base64 -d > /usr/local/bin/noip-update.sh
+chmod 755 /usr/local/bin/noip-update.sh
+
+cat > /etc/systemd/system/noip-update.service <<'UNIT'
+[Unit]
+Description=Actualiza el hostname de No-IP con la IP publica de la EC2
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/noip-update.sh
+UNIT
+
+# Se ejecuta en cada arranque (la IP cambia si la instancia se detiene)
+# y cada 30 minutos como respaldo.
+cat > /etc/systemd/system/noip-update.timer <<'UNIT'
+[Unit]
+Description=Ejecuta noip-update al arrancar y cada 30 minutos
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable noip-update.timer
+
+echo "==> 4/5 Actualizando No-IP ahora"
+if ! /usr/local/bin/noip-update.sh; then
+  echo "AVISO: No-IP no se pudo actualizar; el timer lo volverá a intentar"
+fi
+systemctl start noip-update.timer
+
+echo "==> 5/5 Descargando la imagen y levantando API + PostgreSQL"
+cd "$APP_DIR"
+docker compose pull
+docker compose up -d
+docker compose ps
+
+echo "==> Listo"

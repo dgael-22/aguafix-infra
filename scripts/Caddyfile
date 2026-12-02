@@ -1,0 +1,12 @@
+# La API responde en http://<hostname>/ (sin redirección, como pide el examen)
+# y también en https://<hostname>/ con certificado automático de Let's Encrypt,
+# para que un front publicado con https pueda consumirla.
+http://{$DOMAIN}, https://{$DOMAIN} {
+	encode gzip
+	reverse_proxy api:3000
+}
+
+# Acceso directo por IP (pruebas antes de que propague el DNS)
+:80 {
+	reverse_proxy api:3000
+}
