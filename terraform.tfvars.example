@@ -1,0 +1,38 @@
+# Copia este archivo como terraform.tfvars y llena tus valores.
+# terraform.tfvars NUNCA se sube al repositorio (está en .gitignore).
+# No uses comillas simples (') dentro de las contraseñas.
+
+aws_region   = "us-east-1"
+project_name = "aguafix"
+
+# Llave pública generada con: ssh-keygen -t ed25519 -f ~/.ssh/aguafix
+ssh_public_key_path = "~/.ssh/aguafix.pub"
+
+# AWS Academy / Learner Lab no permite crear roles IAM: usa "LabInstanceProfile".
+# En una cuenta normal déjalo vacío y Terraform crea el rol.
+existing_instance_profile = ""
+
+# Imagen publicada por GitHub Actions
+docker_image = "tu-usuario-dockerhub/aguafix-api:latest"
+
+# Origen del front publicado (o "*" mientras pruebas)
+cors_origin = "*"
+
+db_name     = "aguafix"
+db_user     = "aguafix"
+db_password = "CAMBIAR"
+
+# Mínimo 32 caracteres. Puedes generarlo con: openssl rand -hex 32
+jwt_secret = "CAMBIAR-POR-UN-VALOR-ALEATORIO-DE-AL-MENOS-32-CARACTERES"
+
+mail_host         = "smtp.gmail.com"
+mail_port         = 465
+mail_user         = "tu-correo@gmail.com"
+mail_password     = "CAMBIAR"
+mail_from         = ""
+maintenance_email = "cuadrilla@ejemplo.com"
+
+# Hostname creado una sola vez en noip.com
+noip_username = "CAMBIAR"
+noip_password = "CAMBIAR"
+noip_hostname = "aguafix-equipo1.ddns.net"
